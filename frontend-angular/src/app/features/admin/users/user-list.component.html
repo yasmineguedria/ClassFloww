@@ -1,0 +1,121 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Accounts</h1>
+      <p class="subtitle">{{ totalElements() }} account(s)</p>
+    </div>
+    <a class="btn" routerLink="/admin/users/new">Create student or teacher</a>
+  </header>
+
+  @if (message(); as m) {
+    <div class="banner" [class.banner-error]="m.type === 'error'" [class.banner-success]="m.type === 'success'" role="status">
+      <span>{{ m.text }}</span>
+      <button type="button" class="link" (click)="dismissMessage()" aria-label="Dismiss message">&times;</button>
+    </div>
+  }
+
+  <form class="filters" [formGroup]="filters" (ngSubmit)="load()">
+    <input type="search" formControlName="q" placeholder="Search name or email" aria-label="Search accounts" />
+    <select formControlName="role" aria-label="Filter by role">
+      <option value="">All roles</option>
+      <option value="STUDENT">Students</option>
+      <option value="TEACHER">Teachers</option>
+      <option value="ADMIN">Administration</option>
+    </select>
+    <select formControlName="status" aria-label="Filter by status">
+      <option value="all">All statuses</option>
+      <option value="active">Active</option>
+      <option value="inactive">Deactivated</option>
+    </select>
+  </form>
+
+  <div class="table-wrap" [attr.aria-busy]="loading()">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th class="col-actions">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (u of users(); track u.id) {
+          <tr [class.row-inactive]="!u.enabled">
+            <td>{{ u.firstName }} {{ u.lastName }}</td>
+            <td>{{ u.email }}</td>
+            <td>{{ roleLabels[u.role] }}</td>
+            <td>
+              <span class="badge" [class.badge-active]="u.enabled" [class.badge-inactive]="!u.enabled">
+                {{ u.enabled ? 'Active' : 'Deactivated' }}
+              </span>
+            </td>
+            <td class="col-actions">
+              <button type="button" class="btn" (click)="openProfile(u)">Profile</button>
+              <button type="button" class="btn" (click)="openEdit(u)">Edit</button>
+              @if (u.role !== 'ADMIN') {
+                <button type="button" class="btn" (click)="requestTemporaryPassword(u)" [disabled]="busy()">
+                  Reset password
+                </button>
+              }
+              <button type="button" class="btn" (click)="toggleStatus(u)">
+                {{ u.enabled ? 'Deactivate' : 'Reactivate' }}
+              </button>
+              <button type="button" class="btn btn-danger-outline" (click)="askDelete(u)">Delete</button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="empty">
+              {{ loading() ? 'Loading...' : 'No account matches your filters.' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (totalPages() > 1) {
+    <nav class="pager" aria-label="Pagination">
+      <button type="button" class="btn" (click)="goTo(page() - 1)" [disabled]="page() === 0">Previous</button>
+      <span>Page {{ page() + 1 }} of {{ totalPages() }}</span>
+      <button type="button" class="btn" (click)="goTo(page() + 1)" [disabled]="page() + 1 >= totalPages()">Next</button>
+    </nav>
+  }
+</section>
+
+@if (editing(); as user) {
+  <app-user-edit-dialog [user]="user" (saved)="onSaved($event)" (cancelled)="editing.set(null)" />
+}
+
+@if (profileUser(); as user) {
+  <app-user-profile-dialog [userId]="user.id" (closed)="profileUser.set(null)" />
+}
+
+@if (temporaryPassword(); as result) {
+  <div class="password-backdrop">
+    <section class="password-dialog" role="dialog" aria-modal="true" aria-labelledby="temporary-password-title">
+      <p class="password-eyebrow">ONE-TIME CREDENTIAL</p>
+      <h2 id="temporary-password-title">Temporary password generated</h2>
+      <p class="password-email">{{ result.email }}</p>
+      <code class="temporary-password" tabindex="0">{{ result.temporaryPassword }}</code>
+      <p class="password-warning">
+        Copy this password and give it to the user securely. It will not be available again, and the user must change it at next sign-in.
+      </p>
+      <button type="button" class="password-close" (click)="dismissTemporaryPassword()">I saved the password</button>
+    </section>
+  </div>
+}
+
+@if (pending()) {
+  <app-confirm-dialog
+    [title]="pendingTitle()"
+    [message]="pendingMessage()"
+    [confirmLabel]="pendingLabel()"
+    [danger]="pendingIsDangerous()"
+    [busy]="busy()"
+    (confirmed)="confirmPending()"
+    (cancelled)="cancelPending()"
+  />
+}
